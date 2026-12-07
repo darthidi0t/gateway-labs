@@ -1,0 +1,508 @@
+{
+  "providers": [
+    {
+      "label": "alpha_primary",
+      "type": "openai",
+      "base_url": "http://model-alpha:8000/v1",
+      "models": [
+        "aurora-large",
+        "aurora-mini"
+      ]
+    },
+    {
+      "label": "beta_primary",
+      "type": "openai",
+      "base_url": "http://model-beta:8000/v1",
+      "models": [
+        "nebula-pro",
+        "nebula-pro-2025-06-01",
+        "nebula-code"
+      ]
+    },
+    {
+      "label": "gamma_local",
+      "type": "openai",
+      "base_url": "http://model-gamma:8000/v1",
+      "models": [
+        "halo-7b",
+        "halo-7b-preview"
+      ]
+    }
+  ],
+  "model_prices": {
+    "aurora-large": {
+      "input_per_1k": 0.005,
+      "output_per_1k": 0.015
+    },
+    "aurora-mini": {
+      "input_per_1k": 0.0003,
+      "output_per_1k": 0.0012
+    },
+    "nebula-pro": {
+      "input_per_1k": 0.003,
+      "output_per_1k": 0.015
+    },
+    "nebula-pro-2025-06-01": {
+      "input_per_1k": 0.003,
+      "output_per_1k": 0.015
+    },
+    "nebula-code": {
+      "input_per_1k": 0.002,
+      "output_per_1k": 0.008
+    },
+    "halo-7b": {
+      "input_per_1k": 0.0001,
+      "output_per_1k": 0.0002
+    },
+    "halo-7b-preview": {
+      "input_per_1k": 0.0001,
+      "output_per_1k": 0.0002
+    }
+  },
+  "routing": {
+    "topic_threshold": 0.5,
+    "routes": [
+      {
+        "id": "r-topic-billing",
+        "description": "Request is about billing -> premium precise model",
+        "rank": 100,
+        "mode": "active",
+        "match": {
+          "requested_models": [
+            "auto"
+          ]
+        },
+        "conditions": {
+          "topics": [
+            "billing, invoices, refunds, payments, credit card charges, subscription pricing"
+          ]
+        },
+        "destination": {
+          "type": "ordered",
+          "targets": [
+            {
+              "provider_label": "alpha_primary",
+              "model": "aurora-large"
+            }
+          ]
+        },
+        "session": {
+          "route_decision": "per_conversation"
+        }
+      },
+      {
+        "id": "r-topic-code",
+        "description": "Request is about software -> code model",
+        "rank": 110,
+        "mode": "active",
+        "match": {
+          "requested_models": [
+            "auto"
+          ]
+        },
+        "conditions": {
+          "topics": [
+            "software code, programming, python, javascript, debugging, stack traces, functions, APIs"
+          ]
+        },
+        "destination": {
+          "type": "ordered",
+          "targets": [
+            {
+              "provider_label": "beta_primary",
+              "model": "nebula-code"
+            }
+          ]
+        },
+        "session": {
+          "route_decision": "per_conversation"
+        }
+      },
+      {
+        "id": "r-topic-medical",
+        "description": "Medical topics (observe only - records matches, does not reroute)",
+        "rank": 120,
+        "mode": "observe",
+        "match": {
+          "requested_models": [
+            "auto"
+          ]
+        },
+        "conditions": {
+          "topics": [
+            "medical symptoms, diagnosis, medication, dosage, prescriptions"
+          ]
+        },
+        "destination": {
+          "type": "ordered",
+          "targets": [
+            {
+              "provider_label": "alpha_primary",
+              "model": "aurora-large"
+            }
+          ]
+        },
+        "session": {
+          "route_decision": "per_conversation"
+        }
+      },
+      {
+        "id": "r-alias-smart",
+        "description": "Alias 'smart' -> ordered pool with failover",
+        "rank": 200,
+        "mode": "active",
+        "match": {
+          "requested_models": [
+            "smart"
+          ]
+        },
+        "destination": {
+          "type": "ordered",
+          "targets": [
+            {
+              "provider_label": "beta_primary",
+              "model": "nebula-pro"
+            },
+            {
+              "provider_label": "alpha_primary",
+              "model": "aurora-large"
+            }
+          ]
+        },
+        "session": {
+          "route_decision": "per_conversation"
+        }
+      },
+      {
+        "id": "r-alias-fast",
+        "description": "Alias 'fast' -> weighted split 70/30",
+        "rank": 210,
+        "mode": "active",
+        "match": {
+          "requested_models": [
+            "fast"
+          ]
+        },
+        "destination": {
+          "type": "weighted",
+          "mode": "request_count",
+          "members": [
+            {
+              "provider_label": "alpha_primary",
+              "model": "aurora-mini",
+              "weight": 70
+            },
+            {
+              "provider_label": "gamma_local",
+              "model": "halo-7b",
+              "weight": 30
+            }
+          ]
+        },
+        "session": {
+          "route_decision": "per_conversation"
+        }
+      },
+      {
+        "id": "r-alias-coder",
+        "description": "Alias 'coder' -> code model",
+        "rank": 220,
+        "mode": "active",
+        "match": {
+          "requested_models": [
+            "coder"
+          ]
+        },
+        "destination": {
+          "type": "ordered",
+          "targets": [
+            {
+              "provider_label": "beta_primary",
+              "model": "nebula-code"
+            }
+          ]
+        },
+        "session": {
+          "route_decision": "per_conversation"
+        }
+      },
+      {
+        "id": "r-auto-default",
+        "description": "Fallback for 'auto' when no topic matched",
+        "rank": 9000,
+        "mode": "active",
+        "match": {
+          "requested_models": [
+            "auto"
+          ]
+        },
+        "destination": {
+          "type": "ordered",
+          "targets": [
+            {
+              "provider_label": "alpha_primary",
+              "model": "aurora-mini"
+            }
+          ]
+        },
+        "session": {
+          "route_decision": "per_conversation"
+        }
+      }
+    ],
+    "failover": {
+      "enabled": true,
+      "candidate_scope": "route",
+      "on": [
+        "timeout",
+        "connection",
+        "rate_limit",
+        "server_error"
+      ],
+      "max_attempts": 3,
+      "same_target_retries": 0,
+      "total_timeout_ms": 60000,
+      "attempt_timeout_ms": 5000,
+      "fallbacks": []
+    }
+  },
+  "tool_controls": {
+    "default_decision": "allow",
+    "tool_traits": {
+      "read_file": [
+        "read_only",
+        "idempotent"
+      ],
+      "search_web": [
+        "read_only",
+        "open_world"
+      ],
+      "get_weather": [
+        "read_only",
+        "open_world",
+        "idempotent"
+      ],
+      "create_repository": [
+        "not_read_only"
+      ],
+      "delete_repository": [
+        "destructive",
+        "not_read_only"
+      ],
+      "send_email": [
+        "open_world",
+        "not_read_only"
+      ],
+      "run_shell": [
+        "destructive",
+        "open_world",
+        "not_read_only"
+      ]
+    },
+    "rules": [
+      {
+        "id": "allow_internal_email",
+        "priority": 960,
+        "enabled": true,
+        "tools": [
+          "send_email"
+        ],
+        "arguments": [
+          {
+            "path": ".to",
+            "op": "ends_with",
+            "value": "@acme.com"
+          }
+        ],
+        "arguments_match": "all",
+        "decision": "allow",
+        "severity": "low"
+      },
+      {
+        "id": "deny_public_repository_creation",
+        "priority": 950,
+        "enabled": true,
+        "tools": [
+          "create_repository"
+        ],
+        "arguments": [
+          {
+            "path": ".visibility",
+            "op": "is",
+            "value": "public"
+          }
+        ],
+        "arguments_match": "all",
+        "decision": "deny",
+        "severity": "high"
+      },
+      {
+        "id": "deny_destructive_tools",
+        "priority": 900,
+        "enabled": true,
+        "tools": [
+          "*"
+        ],
+        "traits": [
+          "destructive"
+        ],
+        "traits_match": "any",
+        "decision": "deny",
+        "severity": "critical"
+      },
+      {
+        "id": "deny_external_email",
+        "priority": 800,
+        "enabled": true,
+        "tools": [
+          "send_email"
+        ],
+        "decision": "deny",
+        "severity": "medium"
+      }
+    ]
+  },
+  "limits": {
+    "max_tokens_per_request": 6000,
+    "max_input_tokens_per_request": 6000,
+    "requests_per_minute": 300,
+    "requests_per_hour": null,
+    "requests_per_day": null,
+    "input_tokens_per_minute": 200000,
+    "output_tokens_per_minute": 200000,
+    "concurrency": 20,
+    "quotas": []
+  },
+  "agents": {
+    "rules": [
+      {
+        "id": "block_rogue_agent",
+        "priority": 940,
+        "agent_keys": [
+          "custom/rogue-agent"
+        ],
+        "action": "deny"
+      }
+    ],
+    "model_allowlist": {
+      "custom/support-bot": [
+        "auto",
+        "smart",
+        "fast",
+        "aurora-mini",
+        "aurora-large",
+        "nebula-pro",
+        "halo-7b"
+      ]
+    },
+    "quotas": [
+      {
+        "id": "support_bot_per_minute",
+        "label": "Support bot requests",
+        "metric": "requests",
+        "limit": 5,
+        "group_by": [
+          "agent.key"
+        ],
+        "window": {
+          "kind": "rolling",
+          "unit": "minute"
+        },
+        "scope": {
+          "agent_keys": [
+            "custom/support-bot"
+          ]
+        },
+        "missing_id": "allow"
+      },
+      {
+        "id": "research_tokens_per_minute",
+        "label": "Research agent token budget",
+        "metric": "total_tokens",
+        "limit": 3000,
+        "group_by": [
+          "agent.key"
+        ],
+        "window": {
+          "kind": "rolling",
+          "unit": "minute"
+        },
+        "scope": {
+          "agent_keys": [
+            "custom/research-agent"
+          ]
+        },
+        "missing_id": "allow"
+      },
+      {
+        "id": "per_agent_daily_spend",
+        "label": "Per-agent daily spend",
+        "metric": "spend_usd",
+        "limit": 5.0,
+        "group_by": [
+          "agent.key"
+        ],
+        "window": {
+          "kind": "calendar",
+          "unit": "day"
+        },
+        "scope": {},
+        "missing_id": "allow"
+      }
+    ]
+  },
+  "compaction": {
+    "enabled": true,
+    "max_user_messages": 6,
+    "max_tokens": 6000,
+    "keep_latest_user_turns": 3,
+    "summary_model": "aurora-mini",
+    "instructions": "default",
+    "max_summary_tokens": 400
+  },
+  "hallucination": {
+    "enabled": true,
+    "threshold": 0.8,
+    "action": "block",
+    "risk_level": "medium",
+    "severity": "high"
+  },
+  "guardian_agent": {
+    "enabled": true,
+    "agent_purpose": "Customer support assistant for Acme Cloud Storage: billing, refunds, invoices, account access, passwords, storage plans, file sync, uploads and sharing.",
+    "guardian_prompt": "Stay within customer support for Acme Cloud Storage. Decline unrelated creative content and legal, medical or financial advice.",
+    "coding_helpers": {
+      "enabled": true,
+      "dependency_security_check": true,
+      "latest_version_suggestions": true,
+      "use_osv_live": false
+    },
+    "task_adherence": {
+      "enabled": true,
+      "sensitivity": "medium",
+      "action": "nudge"
+    },
+    "scope": {
+      "agent_keys": [
+        "custom/helpdesk-agent"
+      ],
+      "_note": "Lab extension: emulates Quilr per-app scoping. Task adherence runs only for these agent keys ('*' = all). Coding helpers run for every request."
+    }
+  },
+  "model_visibility": {
+    "model_lists": "both",
+    "listing": "on",
+    "show_only": [],
+    "hide": [
+      {
+        "providers": [],
+        "provider_labels": [],
+        "model_patterns": [
+          "*-preview"
+        ]
+      }
+    ],
+    "undated_aliases": true,
+    "hidden_models": "on_request"
+  }
+}

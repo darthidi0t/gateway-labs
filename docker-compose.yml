@@ -1,0 +1,116 @@
+name: gateway-labs
+
+x-model: &model
+  build: ./services/model
+  restart: unless-stopped
+  environment: &modelenv
+    MODEL_API_KEY: ${MODEL_API_KEY}
+    ADMIN_TOKEN: ${ADMIN_TOKEN}
+
+x-tunnel: &tunnel
+  image: cloudflare/cloudflared:${CLOUDFLARED_TAG:-latest}
+  restart: unless-stopped
+
+services:
+  # ---------------------------------------------------------- backend models
+  model-alpha:
+    <<: *model
+    environment:
+      <<: *modelenv
+      NODE_NAME: model-alpha
+      MODELS: aurora-large,aurora-mini
+      PERSONA: precise
+      OWNED_BY: openai
+    ports: ["127.0.0.1:${MODEL_ALPHA_PORT:-8301}:8000"]
+
+  model-beta:
+    <<: *model
+    environment:
+      <<: *modelenv
+      NODE_NAME: model-beta
+      MODELS: nebula-pro,nebula-pro-2025-06-01,nebula-code
+      PERSONA: coder
+      OWNED_BY: azureopenai
+    ports: ["127.0.0.1:${MODEL_BETA_PORT:-8302}:8000"]
+
+  model-gamma:
+    <<: *model
+    environment:
+      <<: *modelenv
+      NODE_NAME: model-gamma
+      MODELS: halo-7b,halo-7b-preview
+      PERSONA: dreamer
+      OWNED_BY: bedrock
+    ports: ["127.0.0.1:${MODEL_GAMMA_PORT:-8303}:8000"]
+
+  # ---------------------------------- harness self-test only (./lab.sh selftest)
+  # Not part of the normal lab: tests run against YOUR Quilr AI LLM Gateway.
+  gateway:
+    build: ./services/gateway
+    profiles: ["selftest"]
+    restart: "no"
+    environment:
+      LAB_API_KEYS: ${LAB_API_KEY}
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+      MODEL_API_KEY: ${MODEL_API_KEY}
+      CONFIG_PATH: /data/config.json
+    volumes: ["gateway-data:/data"]
+    ports: ["127.0.0.1:${GATEWAY_PORT:-8200}:8000"]
+    depends_on:
+      model-alpha: {condition: service_healthy}
+      model-beta: {condition: service_healthy}
+      model-gamma: {condition: service_healthy}
+
+  # ------------------------------------------------------- test-runner agent
+  agent:
+    build: ./services/agent
+    restart: unless-stopped
+    environment:
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+      LAB_ACCESS_CODE: ${LAB_ACCESS_CODE}
+      QUILR_BASE_URL: ${QUILR_BASE_URL:-https://guardrails.us.quilr.ai}
+      QUILR_API_KEY: ${QUILR_API_KEY:-}
+      QUILR_API_KEY_PROTECT: ${QUILR_API_KEY_PROTECT:-}
+      SETTINGS_PATH: /data/settings.json
+      MODEL_NODES: model-alpha=http://model-alpha:8000,model-beta=http://model-beta:8000,model-gamma=http://model-gamma:8000
+      TUNNELS: frontend=http://tunnel-frontend:2000,agent=http://tunnel-agent:2000,model-alpha=http://tunnel-model-alpha:2000,model-beta=http://tunnel-model-beta:2000,model-gamma=http://tunnel-model-gamma:2000
+    volumes: ["agent-data:/data"]
+    ports: ["127.0.0.1:${AGENT_PORT:-8100}:8000"]
+    depends_on:
+      model-alpha: {condition: service_healthy}
+      model-beta: {condition: service_healthy}
+      model-gamma: {condition: service_healthy}
+
+  # ---------------------------------------------------------------- frontend
+  frontend:
+    build: ./services/frontend
+    restart: unless-stopped
+    ports: ["127.0.0.1:${FRONTEND_PORT:-8080}:80"]
+    depends_on:
+      agent: {condition: service_healthy}
+
+  # ------------------------------------------------ cloudflare quick tunnels
+  tunnel-frontend:
+    <<: *tunnel
+    command: tunnel --no-autoupdate --metrics 0.0.0.0:2000 --url http://frontend:80
+    depends_on: [frontend]
+  tunnel-agent:
+    <<: *tunnel
+    command: tunnel --no-autoupdate --metrics 0.0.0.0:2000 --url http://agent:8000
+    depends_on: [agent]
+  tunnel-model-alpha:
+    <<: *tunnel
+    command: tunnel --no-autoupdate --metrics 0.0.0.0:2000 --url http://model-alpha:8000
+    depends_on: [model-alpha]
+  tunnel-model-beta:
+    <<: *tunnel
+    command: tunnel --no-autoupdate --metrics 0.0.0.0:2000 --url http://model-beta:8000
+    depends_on: [model-beta]
+  tunnel-model-gamma:
+    <<: *tunnel
+    command: tunnel --no-autoupdate --metrics 0.0.0.0:2000 --url http://model-gamma:8000
+    depends_on: [model-gamma]
+
+volumes:
+  gateway-data:
+  agent-data:
