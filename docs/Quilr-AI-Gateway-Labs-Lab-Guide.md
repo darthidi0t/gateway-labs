@@ -124,7 +124,7 @@ The lab is fully self-contained: everything runs in Docker, secrets are generate
 
 
 ```
-git clone https://github.com/<your-account>/gateway-labs.git
+git clone https://github.com/darthidi0t/gateway-labs.git
 cd gateway-labs
 ```
 

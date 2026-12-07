@@ -12,7 +12,7 @@ Everything runs in Docker on macOS, Linux or Windows. The lab model nodes are pu
 ## Quick start
 
 ```bash
-git clone https://github.com/<your-account>/gateway-labs.git
+git clone https://github.com/darthidi0t/gateway-labs.git
 cd gateway-labs
 ./lab.sh doctor      # check Docker, ports and network
 ./lab.sh up          # generate secrets, build, start, print tunnel URLs + provider info
@@ -137,7 +137,7 @@ The lab is fully self-contained: everything runs in Docker, secrets are generate
 ### Step 1: Get the code
 
 ```
-git clone https://github.com/<your-account>/gateway-labs.git
+git clone https://github.com/darthidi0t/gateway-labs.git
 cd gateway-labs
 ```
 

@@ -18,7 +18,7 @@ from scenarios import LABS, SCENARIOS  # noqa: E402
 T.DOCUMENT_TITLE = "Gateway Labs - Lab Guide"
 T.DOCUMENT_SUBTITLE = "Testing Your Quilr AI LLM Gateway Controls"
 T.VERSION = "2026.12.07"
-REPO_URL = os.environ.get("LAB_REPO_URL", "https://github.com/<your-account>/gateway-labs")
+REPO_URL = os.environ.get("LAB_REPO_URL", "https://github.com/darthidi0t/gateway-labs")
 T.OUTPUT_FILENAME = "Quilr-AI-Gateway-Labs-Lab-Guide.pdf"
 MD_FILENAME = "Quilr-AI-Gateway-Labs-Lab-Guide.md"
 
